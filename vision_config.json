@@ -1,0 +1,81 @@
+{
+    "groq_api_key": "YOUR_GROQ_API_KEY",
+    "camera_source": "http://YOUR_CAMERA_IP:8080/video",
+    "rotate_frame": 0,
+    "min_contour_area": 60,
+    "board_description": "Top-down photo of a 4-lane traffic intersection prototype on white cardboard. Bold black lines separate 4 incoming lanes meeting at a central traffic square. Lane numbers 1, 2, 3, 4 are written in large bold handwriting near the mouth of each lane. Lane 1 is at the top, Lane 2 on the right, Lane 3 at the bottom, Lane 4 on the left. Camera is mounted directly above looking straight down.",
+    "lanes": {
+        "1": [
+            [
+                220,
+                0
+            ],
+            [
+                420,
+                0
+            ],
+            [
+                380,
+                240
+            ],
+            [
+                260,
+                240
+            ]
+        ],
+        "2": [
+            [
+                380,
+                240
+            ],
+            [
+                640,
+                200
+            ],
+            [
+                640,
+                320
+            ],
+            [
+                380,
+                320
+            ]
+        ],
+        "3": [
+            [
+                260,
+                240
+            ],
+            [
+                380,
+                240
+            ],
+            [
+                420,
+                480
+            ],
+            [
+                220,
+                480
+            ]
+        ],
+        "4": [
+            [
+                0,
+                200
+            ],
+            [
+                260,
+                240
+            ],
+            [
+                260,
+                320
+            ],
+            [
+                0,
+                320
+            ]
+        ]
+    }
+}

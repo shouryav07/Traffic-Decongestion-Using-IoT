@@ -1,0 +1,1355 @@
+/*
+ * dashboard.h  v6.3  — RAM-SAFE EDITION
+ * ─────────────────────────────────────
+ * v6.3 changes:
+ *   • Logo panel: professional deep-navy gradient replaces flat black,
+ *     gold shimmer accent lines, enhanced drop-shadow on logo image.
+ *   • Vehicle Input table: ± spinner buttons added to each cell
+ *     (Cars, Riksha, Bikes per lane) for quick manual correction.
+ *   • Spinner buttons sync disabled/enabled state with session active.
+ *   • spinField() helper clamps 0–99 and triggers recalc().
+ * ─────────────────────────────────────
+ * FIX: DASHBOARD_HTML moved to Flash (PROGMEM) — saves ~87KB RAM.
+ * FIX: LOGO_BASE64 extracted to separate PROGMEM array (LOGO_DATA),
+ *      served as /logo endpoint; HTML fetches it at runtime.
+ * Use send_P() in routes to stream from Flash.
+ */
+#pragma once
+#include <pgmspace.h>
+
+// ── Logo served separately via GET /logo ──────────────────────────
+// Stored in Flash; not in the HTML string.
+const char LOGO_DATA[] PROGMEM = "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";
+
+// ── Main dashboard HTML (Flash) ───────────────────────────────────
+const char DASHBOARD_HTML[] PROGMEM = R"DASHBOARD(
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>TraffiSense AI — Adaptive Traffic De-Congestion</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:       #e8eeff;
+  --surface:  rgba(255,255,255,0.88);
+  --surface2: rgba(235,240,255,0.92);
+  --border:   rgba(140,160,230,0.45);
+  --border2:  rgba(140,160,230,0.25);
+  --shadow:   0 6px 28px rgba(60,80,180,0.13);
+  --shadow-lg:0 14px 44px rgba(60,80,180,0.20);
+  --text:     #111830;
+  --text2:    #3a4470;
+  --text3:    #6b7aaa;
+  --accent:   #3a5cf5;
+  --accent2:  #6d28d9;
+  --green:    #16a34a;
+  --greenbg:  rgba(22,163,74,0.14);
+  --yellow:   #d97706;
+  --yellowbg: rgba(217,119,6,0.14);
+  --red:      #dc2626;
+  --redbg:    rgba(220,38,38,0.13);
+  --emrg:     #dc2626;
+  --emrgbg:   rgba(220,38,38,0.10);
+  --radius:   18px;
+  --rsm:      12px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'DM Sans',sans-serif;
+  font-size:16px;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  background-image:
+    radial-gradient(ellipse 80% 55% at 15% -5%,rgba(100,130,255,0.22) 0%,transparent 60%),
+    radial-gradient(ellipse 55% 50% at 90% 105%,rgba(140,80,255,0.17) 0%,transparent 55%);
+  overflow-x:hidden;
+}
+body::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");
+  opacity:.35;
+}
+.page{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:24px 20px 56px;}
+
+/* ── Cards ── */
+.card{
+  background:var(--surface);
+  border:1.5px solid var(--border);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow);
+  backdrop-filter:blur(18px) saturate(150%);
+  -webkit-backdrop-filter:blur(18px) saturate(150%);
+  padding:26px;
+  transition:box-shadow .3s,border-color .3s;
+}
+.card:hover{box-shadow:var(--shadow-lg);}
+.card.emergency-card{
+  border-color:rgba(220,38,38,0.55)!important;
+  box-shadow:0 0 0 3px rgba(220,38,38,0.12),var(--shadow-lg)!important;
+  animation:emrg-pulse-card 1.8s ease-in-out infinite;
+}
+@keyframes emrg-pulse-card{
+  0%,100%{box-shadow:0 0 0 3px rgba(220,38,38,0.12),var(--shadow-lg);}
+  50%{box-shadow:0 0 0 6px rgba(220,38,38,0.22),var(--shadow-lg);}
+}
+
+.card-title{
+  font-family:'Syne',sans-serif;font-size:12px;font-weight:700;
+  letter-spacing:.1em;text-transform:uppercase;color:var(--text3);
+  margin-bottom:18px;display:flex;align-items:center;gap:8px;
+}
+.card-title svg{width:16px;height:16px;opacity:.7;flex-shrink:0;}
+
+/* ── Header ── */
+.header{text-align:center;padding:38px 24px 30px;margin-bottom:10px;}
+.header-badge{
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(58,92,245,0.12);border:1.5px solid rgba(58,92,245,0.3);
+  border-radius:999px;padding:5px 18px;
+  font-size:12px;font-weight:700;color:var(--accent);
+  letter-spacing:.07em;text-transform:uppercase;margin-bottom:18px;
+}
+.header-badge .dot{width:8px;height:8px;border-radius:50%;background:#22c55e;animation:pdot 1.8s ease-in-out infinite;}
+@keyframes pdot{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.header h1{
+  font-family:'Syne',sans-serif;font-size:clamp(28px,5vw,46px);font-weight:800;
+  background:linear-gradient(135deg,#1e2d8a 0%,#3a5cf5 45%,#6d28d9 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  line-height:1.1;margin-bottom:10px;
+}
+.header p{font-size:16px;color:var(--text2);font-weight:400;}
+
+/* ── Grids ── */
+.grid-top{display:grid;grid-template-columns:1.5fr 1fr 1.2fr;gap:18px;margin-bottom:18px;}
+.grid-mid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin-bottom:18px;}
+.grid-bottom{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px;}
+.grid-full{margin-bottom:18px;}
+
+/* ── Input Table ── */
+.input-table{width:100%;border-collapse:collapse;}
+.input-table th{
+  font-family:'Syne',sans-serif;font-size:12px;font-weight:700;
+  letter-spacing:.07em;text-transform:uppercase;color:var(--text3);
+  padding:9px 8px;text-align:center;border-bottom:2px solid var(--border);
+}
+.input-table th:first-child{text-align:left;}
+.input-table td{padding:8px 6px;text-align:center;vertical-align:middle;}
+.input-table tr:not(:last-child) td{border-bottom:1px solid var(--border2);}
+.lane-label{
+  font-family:'Syne',sans-serif;font-size:14px;font-weight:700;
+  color:var(--text);white-space:nowrap;display:flex;align-items:center;gap:9px;
+}
+.lane-dot{
+  width:11px;height:11px;border-radius:50%;background:var(--red);flex-shrink:0;
+  transition:background .4s,box-shadow .4s;
+}
+.lane-dot.green {background:var(--green);box-shadow:0 0 10px rgba(22,163,74,.5);}
+.lane-dot.yellow{background:var(--yellow);box-shadow:0 0 10px rgba(217,119,6,.5);}
+.lane-dot.emrg  {background:var(--emrg);box-shadow:0 0 12px rgba(220,38,38,.7);animation:pdot 1s infinite;}
+
+.num-input{
+  width:64px;background:var(--surface2);border:1.5px solid var(--border);
+  border-radius:9px;padding:7px 6px;
+  font-family:'DM Sans',sans-serif;font-size:15px;font-weight:600;
+  color:var(--text);text-align:center;outline:none;
+  transition:border .2s,background .2s;-moz-appearance:textfield;
+}
+.num-input::-webkit-outer-spin-button,.num-input::-webkit-inner-spin-button{-webkit-appearance:none;}
+.num-input:focus{border-color:var(--accent);background:rgba(58,92,245,0.08);}
+.num-input:disabled{opacity:.5;cursor:not-allowed;}
+
+/* ── ± spinner buttons ── */
+.spin-wrap{display:inline-flex;align-items:center;gap:4px;}
+.spin-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:24px;height:24px;border-radius:7px;cursor:pointer;
+  border:1.5px solid var(--border);background:var(--surface2);
+  font-size:15px;font-weight:700;color:var(--text2);line-height:1;
+  user-select:none;transition:all .15s;flex-shrink:0;
+}
+.spin-btn:hover:not(.spin-disabled){border-color:var(--accent);background:rgba(58,92,245,0.10);color:var(--accent);}
+.spin-btn:active:not(.spin-disabled){transform:scale(.88);}
+.spin-btn.spin-disabled{opacity:.35;cursor:not-allowed;}
+
+.amb-cell{text-align:center;}
+.amb-check{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:36px;height:36px;border-radius:9px;cursor:pointer;
+  border:2px solid var(--border);background:var(--surface2);
+  transition:all .2s;font-size:18px;user-select:none;
+}
+.amb-check:hover{border-color:rgba(220,38,38,0.5);background:rgba(220,38,38,0.06);}
+.amb-check.active{
+  border-color:var(--emrg);background:rgba(220,38,38,0.12);
+  box-shadow:0 0 0 3px rgba(220,38,38,0.18);
+  animation:emrg-pulse-card 1.4s infinite;
+}
+
+/* ── Results Table ── */
+.results-table{width:100%;border-collapse:collapse;}
+.results-table th{
+  font-family:'Syne',sans-serif;font-size:12px;font-weight:700;
+  letter-spacing:.07em;text-transform:uppercase;color:var(--text3);
+  padding:9px 10px;text-align:center;border-bottom:2px solid var(--border);
+}
+.results-table th:first-child{text-align:left;}
+.results-table td{padding:10px 10px;text-align:center;font-size:15px;font-weight:500;}
+.results-table tr:not(:last-child) td{border-bottom:1px solid var(--border2);}
+.num-badge{
+  display:inline-block;background:rgba(58,92,245,0.12);
+  border:1.5px solid rgba(58,92,245,0.22);border-radius:7px;
+  padding:3px 11px;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;color:var(--accent);
+}
+.bar-wrap{height:7px;background:rgba(58,92,245,0.10);border-radius:99px;overflow:hidden;margin-top:5px;}
+.bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#3a5cf5,#6d28d9);transition:width 1.2s cubic-bezier(.4,0,.2,1);}
+.cong-pct{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--accent2);}
+
+/* ── Live Status ── */
+.live-status{text-align:center;padding:6px 0;}
+.status-label{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:10px;}
+.active-lane-num{
+  font-family:'Syne',sans-serif;font-size:clamp(40px,7vw,68px);font-weight:800;line-height:1;
+  background:linear-gradient(135deg,#3a5cf5,#6d28d9);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  margin:4px 0;transition:all .4s;
+}
+.active-lane-num.emergency{
+  background:linear-gradient(135deg,#dc2626,#f97316);
+  -webkit-background-clip:text;background-clip:text;
+}
+.phase-chip{
+  display:inline-block;font-family:'Syne',sans-serif;font-size:14px;font-weight:700;
+  letter-spacing:.07em;text-transform:uppercase;padding:5px 20px;border-radius:999px;
+  margin:8px 0;transition:all .4s;
+}
+.phase-chip.GREEN {background:var(--greenbg);color:var(--green);border:1.5px solid rgba(22,163,74,.35);}
+.phase-chip.YELLOW{background:var(--yellowbg);color:var(--yellow);border:1.5px solid rgba(217,119,6,.35);}
+.phase-chip.EMERGENCY{background:var(--redbg);color:var(--emrg);border:1.5px solid rgba(220,38,38,.4);animation:pdot 1s infinite;}
+.phase-chip.RED,.phase-chip.IDLE,.phase-chip.MOVING{background:var(--redbg);color:var(--red);border:1.5px solid rgba(220,38,38,.2);}
+
+.countdown-ring{position:relative;width:96px;height:96px;margin:10px auto 0;}
+.countdown-ring svg{transform:rotate(-90deg);}
+.countdown-ring .track{fill:none;stroke:rgba(58,92,245,.12);stroke-width:7;}
+.countdown-ring .prog{fill:none;stroke:var(--accent);stroke-width:7;stroke-linecap:round;
+  transition:stroke-dashoffset 1s linear,stroke .4s;}
+.countdown-num{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:var(--text);
+}
+.interrupted-info{
+  margin-top:12px;padding:9px 14px;
+  background:rgba(217,119,6,0.10);border:1.5px solid rgba(217,119,6,0.3);
+  border-radius:9px;font-size:14px;color:var(--yellow);font-weight:600;
+  display:none;
+}
+.interrupted-info.show{display:block;}
+
+/* ── Traffic Lights ── */
+.lights-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;}
+.light-col{
+  background:var(--surface2);border:2px solid var(--border);
+  border-radius:var(--rsm);padding:14px 10px;text-align:center;transition:all .4s;
+}
+.light-col.active-green{border-color:rgba(22,163,74,.55);box-shadow:0 0 0 3px rgba(22,163,74,.12);background:rgba(22,163,74,.06);}
+.light-col.active-yellow{border-color:rgba(217,119,6,.55);box-shadow:0 0 0 3px rgba(217,119,6,.12);background:rgba(217,119,6,.06);}
+.light-col.active-emergency{border-color:rgba(220,38,38,.65);box-shadow:0 0 0 4px rgba(220,38,38,.18);background:rgba(220,38,38,.07);animation:emrg-pulse-card 1.4s infinite;}
+.light-col.dual-yellow{border-color:rgba(217,119,6,.45);background:rgba(217,119,6,.05);}
+.light-lane-label{
+  font-family:'Syne',sans-serif;font-size:12px;font-weight:700;
+  letter-spacing:.07em;color:var(--text3);margin-bottom:10px;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.emrg-badge{
+  font-size:10px;background:var(--redbg);color:var(--emrg);
+  border:1px solid rgba(220,38,38,.3);border-radius:5px;padding:1px 6px;
+  font-weight:700;letter-spacing:.05em;
+}
+.traffic-pole{
+  display:inline-flex;flex-direction:column;align-items:center;gap:7px;
+  background:rgba(180,195,240,0.35);border:1.5px solid var(--border);
+  border-radius:13px;padding:12px 14px;
+}
+.bulb{width:24px;height:24px;border-radius:50%;transition:all .4s cubic-bezier(.4,0,.2,1);}
+.bulb.red-off   {background:rgba(220,38,38,.18);   box-shadow:none;}
+.bulb.yellow-off{background:rgba(217,119,6,.18);   box-shadow:none;}
+.bulb.green-off {background:rgba(22,163,74,.18);   box-shadow:none;}
+.bulb.red-on    {background:#ef4444;box-shadow:0 0 14px rgba(239,68,68,.85),0 0 28px rgba(239,68,68,.35);}
+.bulb.yellow-on {background:#f59e0b;box-shadow:0 0 14px rgba(245,158,11,.85),0 0 28px rgba(245,158,11,.35);}
+.bulb.green-on  {background:#22c55e;box-shadow:0 0 14px rgba(34,197,94,.85),0 0 28px rgba(34,197,94,.35);animation:gpulse 1.5s ease-in-out infinite;}
+@keyframes gpulse{0%,100%{box-shadow:0 0 14px rgba(34,197,94,.85),0 0 28px rgba(34,197,94,.35);}50%{box-shadow:0 0 22px rgba(34,197,94,1),0 0 44px rgba(34,197,94,.55);}}
+
+/* ── Servo Indicator (compass) ── */
+.stepper-visual{display:flex;flex-direction:column;align-items:center;gap:16px;padding:8px 0;}
+/* Compass is 160x160 to give tick labels more room */
+.compass{position:relative;width:160px;height:160px;}
+.compass-ring{
+  width:100%;height:100%;border-radius:50%;
+  background:conic-gradient(from 0deg,rgba(58,92,245,.06),rgba(109,40,217,.09),rgba(58,92,245,.06));
+  border:2px solid var(--border);display:flex;align-items:center;justify-content:center;
+  box-shadow:inset 0 0 24px rgba(58,92,245,.07);
+}
+.compass-inner{
+  width:64px;height:64px;border-radius:50%;background:var(--surface);
+  border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;
+}
+.compass-label{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:var(--accent);}
+/*
+ * Needle: pivot at bottom-centre of the needle element.
+ * transform-origin: 50% 100% → bottom centre.
+ * translateX(-50%) translateY(-100%) places the pivot at compass centre.
+ * rotate(Xdeg) rotates the needle by X degrees clockwise from top.
+ * stepperAngle 0  → needle points UP    → Lane 1
+ * stepperAngle 90 → needle points RIGHT → Lane 2
+ * stepperAngle 180→ needle points DOWN  → Lane 3
+ * stepperAngle 270→ needle points LEFT  → Lane 4
+ */
+.compass-needle{
+  position:absolute;
+  top:50%;left:50%;
+  width:3px;height:58px;
+  transform-origin:50% 100%;
+  transform:translateX(-50%) translateY(-100%) rotate(0deg);
+  transition:transform .7s cubic-bezier(.34,1.2,.64,1);
+  z-index:2;
+}
+.needle-body{width:3px;height:44px;background:linear-gradient(to top,var(--accent),var(--accent2));border-radius:3px 3px 0 0;margin:0 auto;}
+.needle-tip{width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:12px solid var(--accent2);margin:0 auto;}
+.compass-tick{position:absolute;font-family:'Syne',sans-serif;font-size:9px;font-weight:700;color:var(--text3);line-height:1;transform:translate(-50%,-50%);}
+.stepper-angle{font-family:'Syne',sans-serif;font-size:30px;font-weight:800;color:var(--text);}
+.stepper-lane-label{font-size:14px;color:var(--text2);font-weight:500;}
+
+/* ── Emergency Panel ── */
+.emrg-panel{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.emrg-lane-btn{
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:16px 10px;border-radius:var(--rsm);cursor:pointer;user-select:none;
+  background:var(--surface2);border:2px solid var(--border);
+  transition:all .25s;
+}
+.emrg-lane-btn:hover{border-color:rgba(220,38,38,.4);background:rgba(220,38,38,.05);}
+.emrg-lane-btn.active{
+  border-color:var(--emrg);background:rgba(220,38,38,.10);
+  box-shadow:0 0 0 3px rgba(220,38,38,.18);
+  animation:emrg-pulse-card 1.4s infinite;
+}
+.emrg-lane-btn.active:hover{background:rgba(220,38,38,.15);}
+.emrg-lane-btn.locked{opacity:.45;cursor:not-allowed;}
+.emrg-icon{font-size:26px;}
+.emrg-name{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--text2);}
+.emrg-lane-btn.active .emrg-name{color:var(--emrg);}
+.emrg-status{font-size:11px;font-weight:600;color:var(--text3);}
+.emrg-lane-btn.active .emrg-status{color:var(--emrg);}
+
+/* ── Controls ── */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  font-family:'Syne',sans-serif;font-size:15px;font-weight:700;letter-spacing:.03em;
+  padding:14px 22px;border-radius:12px;cursor:pointer;border:none;
+  transition:all .2s cubic-bezier(.4,0,.2,1);width:100%;
+}
+.btn-primary{background:linear-gradient(135deg,#3a5cf5 0%,#6d28d9 100%);color:#fff;box-shadow:0 4px 20px rgba(58,92,245,.38);}
+.btn-primary:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 28px rgba(58,92,245,.48);}
+.btn-secondary{background:rgba(58,92,245,0.09);color:var(--accent);border:1.5px solid rgba(58,92,245,0.28);}
+.btn-secondary:hover:not(:disabled){background:rgba(58,92,245,0.16);transform:translateY(-1px);}
+.btn:disabled{opacity:.42;cursor:not-allowed;transform:none!important;}
+.controls-grid{display:grid;gap:11px;}
+
+/* ── Complete banner ── */
+.complete-banner{
+  display:none;background:linear-gradient(135deg,rgba(22,163,74,.13),rgba(58,92,245,.10));
+  border:1.5px solid rgba(22,163,74,.35);border-radius:var(--rsm);
+  padding:14px 20px;text-align:center;margin-top:12px;
+  font-family:'Syne',sans-serif;font-weight:700;color:var(--green);font-size:16px;
+}
+.complete-banner.show{display:block;animation:fadein .4s ease;}
+@keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+#sessionLog{font-size:13px;color:var(--text2);line-height:2;min-height:80px;}
+
+.chip{display:inline-block;font-family:'Syne',sans-serif;font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;padding:2px 9px;border-radius:6px;background:rgba(109,40,217,.10);color:var(--accent2);border:1px solid rgba(109,40,217,.2);}
+
+@media(max-width:900px){
+  .grid-top{grid-template-columns:1fr;}
+  .grid-mid{grid-template-columns:1fr 1fr;}
+  .emrg-panel{grid-template-columns:repeat(2,1fr);}
+}
+@media(max-width:540px){
+  .grid-mid{grid-template-columns:1fr;}
+  .grid-bottom{grid-template-columns:1fr;}
+  .emrg-panel{grid-template-columns:repeat(2,1fr);}
+  .num-input{width:54px;}
+  .page{padding:12px 10px 40px;}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- CARD 1: Header -->
+<div class="card header" style="padding:0;overflow:hidden;">
+  <div style="display:flex;align-items:center;gap:0;flex-wrap:wrap;">
+    <!-- Logo panel -->
+    <div style="background:linear-gradient(135deg,#0d1240 0%,#1a2070 55%,#0d1240 100%);padding:20px 28px;display:flex;align-items:center;justify-content:center;min-width:175px;flex-shrink:0;position:relative;overflow:hidden;border-radius:var(--radius) 0 0 var(--radius);">
+      <div style="position:absolute;inset:0;background:radial-gradient(ellipse 90% 80% at 50% 50%,rgba(80,110,255,0.22) 0%,transparent 70%);pointer-events:none;"></div>
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(210,170,60,0.7),transparent);"></div>
+      <div style="position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(210,170,60,0.5),transparent);"></div>
+      <img id="headerLogo" alt="TraffiSense AI"
+           style="height:76px;width:auto;object-fit:contain;filter:drop-shadow(0 0 16px rgba(255,200,80,.55)) drop-shadow(0 2px 10px rgba(0,0,0,.6));position:relative;z-index:1;">
+    </div>
+    <!-- Title panel -->
+    <div style="flex:1;padding:18px 24px;min-width:260px;">
+      <div class="header-badge" style="margin-bottom:8px;">
+        <span class="dot"></span>· ESP32 · OpenCV · Groq Vision
+        <span class="chip">v7.28</span>
+      </div>
+      <h1 style="font-size:1.55rem;margin-bottom:4px;background:linear-gradient(90deg,#3a5cf5,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">
+        TraffiSense AI
+      </h1>
+      <p style="font-size:0.82rem;color:var(--text3);font-weight:500;">
+        Adaptive Traffic De-Congestion Using Computer Vision &nbsp;·&nbsp;
+        Emergency Priority &nbsp;·&nbsp; Real-time Servo Indicator
+      </p>
+    </div>
+  </div>
+</div>
+<div style="height:18px"></div>
+
+<!-- TOP ROW: Input + Live Status -->
+<div class="grid-top">
+
+  <!-- CARD 2: Vehicle Input -->
+  <div class="card">
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-4 0v2"/></svg>
+      Vehicle Input
+    </div>
+    <table class="input-table" id="inputTable">
+      <thead>
+        <tr>
+          <th style="text-align:left">Lane</th>
+          <th>🚗 Cars ×4</th>
+          <th>🛺 Riksha ×3</th>
+          <th>🏍 Bikes ×2</th>
+          <th>🚑 Ambulance</th>
+        </tr>
+      </thead>
+      <tbody id="inputBody"></tbody>
+    </table>
+    <div style="margin-top:14px;padding:10px 14px;background:rgba(58,92,245,0.07);border:1.5px solid var(--border);border-radius:10px;font-size:13px;color:var(--text3);font-weight:500;">
+      Load = Cars×4 + Riksha×3 + Bikes×2 &nbsp;·&nbsp; Green = 10 + (Load/Total)×40 s
+    </div>
+    <!-- Quick-action bar under input table -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;" id="quickActionBar">
+      <button class="btn btn-primary" id="btnStartQuick" onclick="startSession()"
+              style="font-size:13px;padding:11px 10px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="margin-right:5px;vertical-align:middle;"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Start Session
+      </button>
+      <button class="btn btn-primary" id="btnEndQuick" onclick="endSession()" disabled
+              style="font-size:13px;padding:11px 10px;background:linear-gradient(135deg,#dc2626,#ef4444);box-shadow:0 4px 18px rgba(220,38,38,.28);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:5px;vertical-align:middle;"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>
+        End Session
+      </button>
+    </div>
+  </div>
+
+  <!-- CARD 4: Live Status -->
+  <div class="card" id="statusCard">
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      Live Status
+    </div>
+    <div class="live-status">
+      <div class="status-label">Current Active Lane</div>
+      <div class="active-lane-num" id="activeLaneNum">—</div>
+      <div class="phase-chip IDLE" id="phaseChip">IDLE</div>
+      <div class="countdown-ring">
+        <svg width="96" height="96" viewBox="0 0 96 96">
+          <circle class="track" cx="48" cy="48" r="40"/>
+          <circle class="prog" id="countRing" cx="48" cy="48" r="40" stroke-dasharray="251.33" stroke-dashoffset="251.33"/>
+        </svg>
+        <div class="countdown-num" id="countNum">—</div>
+      </div>
+      <div class="interrupted-info" id="interruptedInfo"></div>
+    </div>
+  </div>
+
+  <!-- CARD 9: Vision Capture v5.2 — live stream + single capture button -->
+  <div class="card" id="visionCard">
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      Vision Capture
+      <span id="visionEngineTag" style="margin-left:auto;font-size:10px;background:rgba(220,38,38,0.1);color:var(--red);border:1.5px solid rgba(220,38,38,0.25);border-radius:6px;padding:2px 8px;font-weight:700;letter-spacing:.05em;">NOT CONNECTED</span>
+    </div>
+
+    <!-- Server IP row (pre-filled from config; user can change) -->
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <input type="text" id="visionIp" value="" placeholder="192.168.1.x:5000"
+        class="num-input" style="flex:1;text-align:left;padding:7px 10px;font-size:13px;font-family:inherit;">
+      <button class="btn btn-secondary" onclick="connectVision()"
+        style="width:auto;padding:7px 14px;font-size:13px;border-radius:9px;">Connect</button>
+    </div>
+
+    <!-- Live camera stream — no grid overlay -->
+    <div style="position:relative;width:100%;aspect-ratio:4/3;background:#0c0f1d;
+                border-radius:var(--rsm);overflow:hidden;border:1.5px solid var(--border);margin-bottom:10px;">
+      <!-- Live MJPEG feed (shown once connected) -->
+      <img id="liveFeedImg" src="" alt="live"
+           style="width:100%;height:100%;object-fit:contain;display:none;">
+      <!-- Offline placeholder -->
+      <div id="visionPlaceholder"
+           style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+                  justify-content:center;color:var(--text3);font-size:13px;text-align:center;padding:16px;line-height:1.8;">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+             style="opacity:.35;margin-bottom:12px;">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+          <circle cx="12" cy="13" r="4"/>
+        </svg>
+        <strong style="color:var(--text2);font-size:13px;margin-bottom:6px;">Camera offline</strong>
+        Enter vision server IP above and click Connect
+      </div>
+      <!-- Analyse spinner overlay -->
+      <div id="visionSpinner" style="display:none;position:absolute;inset:0;
+           background:rgba(10,12,28,.82);align-items:center;justify-content:center;
+           flex-direction:column;gap:12px;z-index:5;">
+        <div style="width:36px;height:36px;border:4px solid rgba(58,92,245,.25);
+             border-top-color:var(--accent);border-radius:50%;animation:vispin .8s linear infinite;"></div>
+        <span style="color:#aabfff;font-size:13px;font-weight:600;">Analysing with Groq&#8230;</span>
+      </div>
+    </div>
+    <style>@keyframes vispin{to{transform:rotate(360deg)}}</style>
+
+    <!-- Engine badge + last capture time -->
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:12px;">
+      <span id="engineBadge"
+        style="padding:3px 10px;border-radius:6px;font-weight:700;letter-spacing:.05em;
+               background:rgba(58,92,245,.10);color:var(--accent);border:1.5px solid rgba(58,92,245,.22);">
+        ENGINE: —
+      </span>
+      <span id="captureTime" style="color:var(--text3);">No capture yet</span>
+    </div>
+
+    <!-- Single action button -->
+    <button class="btn btn-primary" id="btnCapture" onclick="captureFromCamera()"
+            style="font-size:14px;padding:12px;" disabled>
+      &#128247;&nbsp; Capture &amp; Analyse
+    </button>
+  </div>
+</div>
+
+<!-- MID ROW: Results | Lights | Servo -->
+<div class="grid-mid">
+
+  <!-- CARD 3: Results -->
+  <div class="card">
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      Calculated Results
+    </div>
+    <table class="results-table">
+      <thead><tr>
+        <th style="text-align:left">Lane</th>
+        <th>Load</th><th>Green</th><th>Congestion</th>
+      </tr></thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+  </div>
+
+  <!-- CARD 5: Traffic Lights -->
+  <div class="card">
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="3"/><circle cx="12" cy="12" r="3"/><circle cx="12" cy="19" r="3"/></svg>
+      Signal Visualization
+    </div>
+    <div class="lights-grid" id="lightsGrid"></div>
+  </div>
+
+  <!-- CARD 6: Servo Indicator -->
+  <div class="card">
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+      Servo Indicator
+    </div>
+    <div class="stepper-visual">
+      <div class="compass" id="compass">
+        <div class="compass-ring"><div class="compass-inner"><span class="compass-label" id="stepperLaneLabel">L1</span></div></div>
+        <div class="compass-needle" id="needleEl"><div class="needle-tip"></div><div class="needle-body"></div></div>
+      </div>
+      <div class="stepper-angle" id="stepperAngleDisp">0°</div>
+      <div class="stepper-lane-label" id="stepperLaneFull">Lane 1 · Home</div>
+    </div>
+  </div>
+</div>
+
+<!-- CARD 8: Emergency Control Panel -->
+<div class="card grid-full" id="emrgCard">
+  <div class="card-title">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    Emergency Priority — Ambulance
+    <span id="emrgActiveLabel" style="display:none;margin-left:auto;font-size:12px;background:var(--redbg);color:var(--emrg);border:1.5px solid rgba(220,38,38,.35);border-radius:6px;padding:2px 10px;letter-spacing:.05em;">🚨 ACTIVE</span>
+  </div>
+  <div class="emrg-panel" id="emrgPanel"></div>
+  <div style="margin-top:12px;padding:9px 14px;background:rgba(220,38,38,0.06);border:1.5px solid rgba(220,38,38,0.18);border-radius:9px;font-size:13px;color:var(--text3);">
+    Pre-session: toggle any lanes — multiple allowed, all serve simultaneously.
+    Mid-session: one emergency at a time — other lanes lock until it clears.
+  </div>
+</div>
+
+<!-- BOTTOM ROW: Controls | Session Log -->
+<div class="grid-bottom">
+
+  <!-- CARD 7: Controls -->
+  <div class="card">
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      Controls
+    </div>
+    <div class="controls-grid">
+      <button class="btn btn-primary" id="btnStart" onclick="startSession()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Start Session
+      </button>
+      <button class="btn btn-primary" id="btnEnd" onclick="endSession()" disabled style="background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%); box-shadow: 0 4px 20px rgba(220,38,38,0.3);">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>
+        End Session (Stop)
+      </button>
+      <button class="btn btn-secondary" id="btnRepeat" onclick="repeatSession()" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        Repeat Same Data
+      </button>
+      <button class="btn btn-secondary" id="btnNew" onclick="newData()" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        New Data Entry
+      </button>
+    </div>
+    <div class="complete-banner" id="completeBanner">✅ SESSION COMPLETE — All Lanes Cycled</div>
+  </div>
+
+  <!-- Session Log -->
+  <div class="card">
+    <div class="card-title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Session Log
+    </div>
+    <div id="sessionLog"></div>
+    <div style="margin-top:12px;padding-top:12px;border-top:1.5px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-size:12px;color:var(--text3);font-weight:500;">Connection</span>
+      <span id="connStatus" style="font-family:'Syne',sans-serif;font-size:12px;font-weight:700;color:var(--text3);">Connecting…</span>
+    </div>
+  </div>
+</div>
+
+
+<!-- FOOTER -->
+<div style="margin-top:24px;padding:24px 28px 20px;background:rgba(10,12,30,0.94);
+            border-radius:var(--radius);border:1.5px solid rgba(80,100,200,0.2);
+            color:rgba(200,210,255,0.75);font-size:13px;line-height:1.8;">
+  <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap;">
+    <img id="footerLogo" alt="TraffiSense AI"
+         style="height:38px;opacity:.9;filter:drop-shadow(0 0 6px rgba(200,160,50,.3));">
+    <div>
+      <div style="font-family:'Syne',sans-serif;font-size:1rem;font-weight:700;
+                  color:#fff;letter-spacing:.04em;">TraffiSense AI</div>
+      <div style="font-size:11px;color:rgba(160,175,230,0.7);">
+        Adaptive Traffic De-Congestion Using Computer Vision &nbsp;·&nbsp; v6.1
+      </div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:20px;margin-bottom:18px;">
+    <div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:rgba(160,180,255,.6);margin-bottom:8px;text-transform:uppercase;">Team Members</div>
+      <div style="color:#c8d4ff;font-size:13px;line-height:2;">
+        Shouryapalsingh Varma<br>
+        Pruthviraj Birajdar<br>
+        Ved Potdar<br>
+        Bhuvnesh Kairamkonda
+      </div>
+    </div>
+    <div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:rgba(160,180,255,.6);margin-bottom:8px;text-transform:uppercase;">Project</div>
+      <div style="color:#c8d4ff;font-size:13px;line-height:2;">
+        <strong style="color:#fff;">Adaptive Traffic De-Congestion</strong><br>
+        Using Computer Vision<br>
+        Phase 1 + 2 · ESP32-WROOM-32
+      </div>
+    </div>
+    <div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:rgba(160,180,255,.6);margin-bottom:8px;text-transform:uppercase;">Tech Stack</div>
+      <div style="color:#c8d4ff;font-size:13px;line-height:2;">
+        ESP32 · Arduino · FreeRTOS<br>
+        Python · Flask · OpenCV<br>
+        Groq Vision · SG90 Servo · OLED
+      </div>
+    </div>
+    <div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:.08em;color:rgba(160,180,255,.6);margin-bottom:8px;text-transform:uppercase;">Detection</div>
+      <div style="color:#c8d4ff;font-size:13px;line-height:2;">
+        Groq llama-4-scout-17b<br>
+        HSV colour fallback<br>
+        500 req/day free tier
+      </div>
+    </div>
+  </div>
+  <div style="border-top:1px solid rgba(100,120,220,0.2);padding-top:14px;
+              display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+    <span style="font-size:11px;color:rgba(130,150,210,0.6);">
+      © 2025 TraffiSense AI Project &nbsp;·&nbsp; All hardware and software for academic use
+    </span>
+    <span style="font-size:11px;color:rgba(130,150,210,0.6);">
+      Load Formula: Cars×4 + Riksha×3 + Bikes×2 &nbsp;·&nbsp; Green = 10 + (L/T)×40 s
+    </span>
+  </div>
+</div>
+
+</div><!-- /page -->
+<script>
+const LOGO_BASE64 = "";
+
+// ══════════════════════════════════════════════
+//  State
+// ══════════════════════════════════════════════
+let state = {
+  activeLane:-1, nextLane:-1, dualYellowLane:-1,
+  countdown:0, phase:'IDLE', cycleComplete:false,
+  stepperAngle:0, sessionActive:false, emergencyActive:false,
+  multiEmerg:false, multiEmergLanes:[],
+  interruptedLane:-1, interruptedRemain:0,
+  ambulance:[false,false,false,false],
+  lanes:Array.from({length:4},()=>({load:0,greenTime:0,congestion:0}))
+};
+let lastInputData = null;
+let sseSource = null;
+let maxGreenTime = 53;
+let localAmb = [false,false,false,false];
+
+// ══════════════════════════════════════════════
+//  Build input table
+// ══════════════════════════════════════════════
+function buildInputTable() {
+  const tb = document.getElementById('inputBody');
+  tb.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><div class="lane-label"><span class="lane-dot" id="ldot${i}"></span>Lane ${i+1}</div></td>
+      <td><div class="spin-wrap">
+        <div class="spin-btn" id="carsM${i}" onclick="spinField('cars${i}',-1)">−</div>
+        <input class="num-input" type="number" id="cars${i}" min="0" max="99" value="0" oninput="recalc()">
+        <div class="spin-btn" id="carsP${i}" onclick="spinField('cars${i}',1)">+</div>
+      </div></td>
+      <td><div class="spin-wrap">
+        <div class="spin-btn" id="rikshaM${i}" onclick="spinField('riksha${i}',-1)">−</div>
+        <input class="num-input" type="number" id="riksha${i}" min="0" max="99" value="0" oninput="recalc()">
+        <div class="spin-btn" id="rikshaP${i}" onclick="spinField('riksha${i}',1)">+</div>
+      </div></td>
+      <td><div class="spin-wrap">
+        <div class="spin-btn" id="bikesM${i}" onclick="spinField('bikes${i}',-1)">−</div>
+        <input class="num-input" type="number" id="bikes${i}" min="0" max="99" value="0" oninput="recalc()">
+        <div class="spin-btn" id="bikesP${i}" onclick="spinField('bikes${i}',1)">+</div>
+      </div></td>
+      <td class="amb-cell"><div class="amb-check" id="ambPre${i}" onclick="toggleAmbPre(${i})" title="Add ambulance to Lane ${i+1}">🚑</div></td>`;
+    tb.appendChild(tr);
+  }
+}
+
+// ── Spinner helper ────────────────────────────────────────────────
+function spinField(id, delta) {
+  const el = document.getElementById(id);
+  if (!el || el.disabled) return;
+  const cur = parseInt(el.value) || 0;
+  el.value = Math.max(0, Math.min(99, cur + delta));
+  recalc();
+}
+
+function toggleAmbPre(i) {
+  if (state.sessionActive) {
+    toggleAmbLive(i);
+    return;
+  }
+  localAmb[i] = !localAmb[i];
+  document.getElementById(`ambPre${i}`).classList.toggle('active', localAmb[i]);
+  addLog(localAmb[i] ? `🚑 Ambulance set on Lane ${i+1}` : `✖ Ambulance cleared from Lane ${i+1}`);
+}
+
+// ══════════════════════════════════════════════
+//  Emergency panel
+// ══════════════════════════════════════════════
+function buildEmrgPanel() {
+  const p = document.getElementById('emrgPanel');
+  p.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement('div');
+    d.className = 'emrg-lane-btn';
+    d.id = `emrgBtn${i}`;
+    d.setAttribute('onclick', `toggleAmbLive(${i})`);
+    d.innerHTML = `<div class="emrg-icon">🚑</div>
+      <div class="emrg-name">Lane ${i+1}</div>
+      <div class="emrg-status" id="emrgSt${i}">No Emergency</div>`;
+    p.appendChild(d);
+  }
+}
+
+// Mid-session lock: if any ambulance is active, lock all others
+function refreshEmrgLocks() {
+  if (!state.sessionActive) {
+    for (let i = 0; i < 4; i++) {
+      const btn = document.getElementById(`emrgBtn${i}`);
+      if (btn) btn.classList.remove('locked');
+    }
+    return;
+  }
+  const anyActive = state.ambulance.some(v => v);
+  for (let i = 0; i < 4; i++) {
+    const btn = document.getElementById(`emrgBtn${i}`);
+    if (!btn) continue;
+    if (anyActive && !state.ambulance[i]) {
+      btn.classList.add('locked');
+    } else {
+      btn.classList.remove('locked');
+    }
+  }
+}
+
+async function toggleAmbLive(i) {
+  // Mid-session: block if another lane's ambulance is already active
+  if (state.sessionActive) {
+    const anyOtherActive = state.ambulance.some((v,idx) => v && idx !== i);
+    if (anyOtherActive) {
+      addLog(`⚠ Only one mid-session emergency allowed at a time`);
+      return;
+    }
+  }
+  const current = state.ambulance[i];
+  const newVal  = !current;
+  localAmb[i] = newVal;
+  updateEmrgBtn(i, newVal);
+  document.getElementById(`ambPre${i}`).classList.toggle('active', newVal);
+  try {
+    const r = await fetch('/ambulance',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({lane:i, active:newVal})
+    });
+    if (r.ok) {
+      addLog(newVal ? `🚨 EMERGENCY: Ambulance triggered on Lane ${i+1}` : `✅ Emergency cleared on Lane ${i+1}`);
+    }
+  } catch(e) { addLog('⚠ Ambulance send error'); }
+}
+
+function updateEmrgBtn(i, active) {
+  const btn = document.getElementById(`emrgBtn${i}`);
+  const st  = document.getElementById(`emrgSt${i}`);
+  if (!btn) return;
+  btn.classList.toggle('active', active);
+  st.textContent = active ? '🚨 ACTIVE' : 'No Emergency';
+}
+
+// ══════════════════════════════════════════════
+//  Build results & lights
+// ══════════════════════════════════════════════
+function buildResultsTable() {
+  const tb = document.getElementById('resultsBody');
+  tb.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="text-align:left;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;">Lane ${i+1}</td>
+      <td><span class="num-badge" id="resLoad${i}">0</span></td>
+      <td><span class="num-badge" id="resGreen${i}">10s</span></td>
+      <td><span class="cong-pct" id="resCong${i}">0%</span>
+        <div class="bar-wrap"><div class="bar-fill" id="resBar${i}" style="width:0%"></div></div></td>`;
+    tb.appendChild(tr);
+  }
+}
+
+function buildLights() {
+  const g = document.getElementById('lightsGrid');
+  g.innerHTML = '';
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement('div');
+    d.className = 'light-col'; d.id = `lc${i}`;
+    d.innerHTML = `
+      <div class="light-lane-label" id="ll${i}">Lane ${i+1}</div>
+      <div class="traffic-pole">
+        <div class="bulb red-on"     id="bR${i}"></div>
+        <div class="bulb yellow-off" id="bY${i}"></div>
+        <div class="bulb green-off"  id="bG${i}"></div>
+      </div>`;
+    g.appendChild(d);
+  }
+}
+
+// ══════════════════════════════════════════════
+//  Compass tick labels
+//  Tick positions (angle = direction the pointer faces when on that lane):
+//    L1 = 0°   top
+//    L2 = 90°  right
+//    L3 = 180° bottom
+//    L4 = 270° left
+//  cx=80, cy=80 (centre of 160×160 compass), r=70 for label ring
+// ══════════════════════════════════════════════
+function buildCompassTicks() {
+  const c = document.getElementById('compass');
+  const cx=80, cy=80, r=70;
+  // [label, degrees from top clockwise]
+  [['L1',0],['L2',90],['L3',180],['L4',270]].forEach(([lbl,deg]) => {
+    const rad = (deg - 90) * Math.PI / 180; // -90 so 0° = top
+    const x = cx + r * Math.cos(rad);
+    const y = cy + r * Math.sin(rad);
+    const s = document.createElement('span');
+    s.className = 'compass-tick';
+    s.textContent = lbl;
+    s.style.cssText = `left:${x}px;top:${y}px;`;
+    c.appendChild(s);
+  });
+}
+
+// ══════════════════════════════════════════════
+//  Recalc — v4 formula
+// ══════════════════════════════════════════════
+function recalc() {
+  let loads=[],total=0;
+  for(let i=0;i<4;i++){
+    const c=parseInt(document.getElementById(`cars${i}`).value)||0;
+    const r=parseInt(document.getElementById(`riksha${i}`).value)||0;
+    const b=parseInt(document.getElementById(`bikes${i}`).value)||0;
+    loads[i]=c*4+r*3+b*2; total+=loads[i];
+  }
+  maxGreenTime=0;
+  for(let i=0;i<4;i++){
+    const gt=10+(total>0?Math.round(loads[i]/total*40):0);
+    const cn=total>0?(loads[i]/total*100).toFixed(1):'0.0';
+    document.getElementById(`resLoad${i}`).textContent=loads[i];
+    document.getElementById(`resGreen${i}`).textContent=gt+'s';
+    document.getElementById(`resCong${i}`).textContent=cn+'%';
+    document.getElementById(`resBar${i}`).style.width=cn+'%';
+    if(gt>maxGreenTime)maxGreenTime=gt;
+  }
+}
+
+// ══════════════════════════════════════════════
+//  Apply state
+// ══════════════════════════════════════════════
+let lastPhase='', lastLane=-1;
+
+function applyState(s) {
+  const prevPhase=state.phase, prevLane=state.activeLane;
+  state=s;
+
+  for(let i=0;i<4;i++){
+    localAmb[i]=s.ambulance[i];
+    updateEmrgBtn(i,s.ambulance[i]);
+    const pre=document.getElementById(`ambPre${i}`);
+    if(pre) pre.classList.toggle('active',s.ambulance[i]);
+    const dot=document.getElementById(`ldot${i}`);
+    if(dot){
+      dot.className='lane-dot';
+      if(s.ambulance[i]) dot.classList.add('emrg');
+      else if(s.activeLane===i){ dot.classList.add(s.phase==='GREEN'?'green':s.phase==='YELLOW'?'yellow':''); }
+    }
+  }
+
+  refreshEmrgLocks();
+
+  const el=document.getElementById('emrgActiveLabel');
+  el.style.display=s.emergencyActive?'inline-block':'none';
+  document.getElementById('emrgCard').classList.toggle('emergency-card',s.emergencyActive);
+  document.getElementById('statusCard').classList.toggle('emergency-card',s.emergencyActive);
+
+  let maxG=0;
+  s.lanes.forEach((l,i)=>{
+    const eld=document.getElementById(`resLoad${i}`);  if(eld)eld.textContent=l.load;
+    const elg=document.getElementById(`resGreen${i}`); if(elg)elg.textContent=l.greenTime+(s.ambulance[i]?'+3':'')+'s';
+    const elc=document.getElementById(`resCong${i}`);  if(elc)elc.textContent=l.congestion.toFixed(1)+'%';
+    const elb=document.getElementById(`resBar${i}`);   if(elb)elb.style.width=l.congestion.toFixed(1)+'%';
+    if(l.greenTime>maxG)maxG=l.greenTime;
+  });
+  if(maxG>0)maxGreenTime=maxG;
+
+  const aln=document.getElementById('activeLaneNum');
+  aln.textContent=s.activeLane>=0?'LANE '+(s.activeLane+1):'—';
+  aln.className='active-lane-num'+(s.emergencyActive?' emergency':'');
+
+  const chip=document.getElementById('phaseChip');
+  let chipPhase=s.phase;
+  if(s.emergencyActive && s.phase==='GREEN') chipPhase='EMERGENCY';
+  chip.textContent=s.emergencyActive&&s.phase==='GREEN'?'🚨 EMERGENCY':s.phase;
+  chip.className='phase-chip '+chipPhase;
+
+  const circ=251.33;
+  const ring=document.getElementById('countRing');
+  const num=document.getElementById('countNum');
+  if(s.countdown>0){
+    const maxT=s.phase==='YELLOW'?2:maxGreenTime;
+    ring.style.strokeDashoffset=circ*(1-Math.min(s.countdown/maxT,1));
+    ring.style.stroke=s.phase==='GREEN'?(s.emergencyActive?'#ef4444':'#22c55e'):s.phase==='YELLOW'?'#f59e0b':'#ef4444';
+    num.textContent=s.countdown;
+  } else { ring.style.strokeDashoffset=circ; num.textContent='—'; }
+
+  const iinf=document.getElementById('interruptedInfo');
+  if(s.interruptedLane>=0 && s.interruptedRemain>0){
+    iinf.textContent=`⏸ Lane ${s.interruptedLane+1} paused — ${s.interruptedRemain}s remaining`;
+    iinf.classList.add('show');
+  } else { iinf.classList.remove('show'); }
+
+  // Traffic lights
+  for(let i=0;i<4;i++){
+    const col=document.getElementById(`lc${i}`);
+    const bR=document.getElementById(`bR${i}`);
+    const bY=document.getElementById(`bY${i}`);
+    const bG=document.getElementById(`bG${i}`);
+    const ll=document.getElementById(`ll${i}`);
+    ll.innerHTML=`Lane ${i+1}`+(s.ambulance[i]?' <span class="emrg-badge">🚑 EMG</span>':'');
+    const isActive = s.activeLane===i;
+    const isDualY  = s.dualYellowLane===i;
+    // Also treat multi-emerg lanes as active-green
+    const isMultiE = s.multiEmerg && s.multiEmergLanes && s.multiEmergLanes.includes(i);
+    col.className='light-col';
+    if(isActive || isMultiE){
+      if(s.phase==='GREEN'){
+        col.classList.add(s.emergencyActive?'active-emergency':'active-green');
+        bR.className='bulb red-off'; bY.className='bulb yellow-off'; bG.className='bulb green-on';
+      } else if(s.phase==='YELLOW'){
+        col.classList.add('active-yellow');
+        bR.className='bulb red-off'; bY.className='bulb yellow-on'; bG.className='bulb green-off';
+      } else {
+        bR.className='bulb red-on'; bY.className='bulb yellow-off'; bG.className='bulb green-off';
+      }
+    } else if(isDualY && s.phase==='YELLOW'){
+      col.classList.add('dual-yellow');
+      bR.className='bulb red-off'; bY.className='bulb yellow-on'; bG.className='bulb green-off';
+    } else {
+      bR.className='bulb red-on'; bY.className='bulb yellow-off'; bG.className='bulb green-off';
+    }
+  }
+// ── Servo / compass needle ─────────────────────────────────────
+const angle = s.stepperAngle || 0;
+
+// Clockwise rotation matching new servo layout
+document.getElementById('needleEl').style.transform =
+  `translateX(-50%) translateY(-100%) rotate(${angle}deg)`;
+
+document.getElementById('stepperAngleDisp').textContent = angle + '°';
+const lNames = ['Lane 1 · Home','Lane 2 · 90°','Lane 3 · 180°','Lane 4 · 270°'];
+const lShort = ['L1','L2','L3','L4'];
+
+const laneIdx = [0,90,180,270].indexOf(angle);
+  document.getElementById('stepperLaneFull').textContent =
+    laneIdx >= 0 ? lNames[laneIdx] : `Rotating… ${angle}°`;
+  document.getElementById('stepperLaneLabel').textContent =
+    laneIdx >= 0 ? lShort[laneIdx] : '…';
+
+  // Complete + buttons
+  const banner=document.getElementById('completeBanner');
+  if(s.cycleComplete){
+    banner.classList.add('show');
+    ['btnRepeat','btnNew'].forEach(id=>document.getElementById(id).disabled=false);
+    _syncSessionBtns(false);
+
+    if(prevPhase!=='IDLE'||lastLane>=0) addLog('✅ Session complete');
+  } else { banner.classList.remove('show'); }
+
+  _syncSessionBtns(s.sessionActive);
+
+  if(s.sessionActive){
+    document.getElementById('btnRepeat').disabled=true;
+    document.getElementById('btnNew').disabled=true;
+    for(let i=0;i<4;i++){
+      ['cars','riksha','bikes'].forEach(f=>{
+        const el=document.getElementById(f+i);
+        if(el)el.disabled=true;
+        const bm=document.getElementById(f+'M'+i);
+        const bp=document.getElementById(f+'P'+i);
+        if(bm)bm.classList.add('spin-disabled');
+        if(bp)bp.classList.add('spin-disabled');
+      });
+    }
+  } else {
+    if (s.cycleComplete) {
+      document.getElementById('btnRepeat').disabled=false;
+      document.getElementById('btnNew').disabled=false;
+    }
+    for(let i=0;i<4;i++){
+      ['cars','riksha','bikes'].forEach(f=>{
+        const el=document.getElementById(f+i);
+        if(el)el.disabled=false;
+        const bm=document.getElementById(f+'M'+i);
+        const bp=document.getElementById(f+'P'+i);
+        if(bm)bm.classList.remove('spin-disabled');
+        if(bp)bp.classList.remove('spin-disabled');
+      });
+    }
+  }
+
+  // Log phase transitions
+  if(s.activeLane>=0 && s.phase==='GREEN' && (s.activeLane!==prevLane || prevPhase!=='GREEN')){
+    addLog((s.emergencyActive?'🚨 Emergency: ':'🟢 ')+'Lane '+(s.activeLane+1)+' GREEN — '+
+      (s.emergencyActive?(s.lanes[s.activeLane].greenTime+3):s.lanes[s.activeLane].greenTime)+'s');
+  }
+  if(s.phase==='YELLOW' && prevPhase!=='YELLOW'){
+    addLog('🟡 Lane '+(s.activeLane+1)+(s.dualYellowLane>=0?' + Lane '+(s.dualYellowLane+1):'')+' YELLOW transition');
+  }
+  if(s.multiEmerg && !state.multiEmerg){
+    addLog('🚨 MULTI-EMERGENCY: Lanes '+s.multiEmergLanes.map(l=>l+1).join(', ')+' all GREEN');
+  }
+
+  lastPhase=s.phase; lastLane=s.activeLane;
+}
+
+// ══════════════════════════════════════════════
+//  Log
+// ══════════════════════════════════════════════
+const logLines=[];
+function addLog(msg){
+  const now=new Date();
+  const ts=now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')+':'+now.getSeconds().toString().padStart(2,'0');
+  logLines.unshift(`<span style="color:var(--text3)">${ts}</span> ${msg}`);
+  if(logLines.length>10)logLines.pop();
+  document.getElementById('sessionLog').innerHTML=logLines.join('<br>');
+}
+
+// ══════════════════════════════════════════════
+//  SSE
+// ══════════════════════════════════════════════
+function connectSSE(){
+  if(sseSource)sseSource.close();
+  sseSource=new EventSource('/events');
+  sseSource.addEventListener('state',e=>{try{applyState(JSON.parse(e.data));}catch(_){}});
+  sseSource.onopen=()=>{
+    document.getElementById('connStatus').textContent='🟢 Live';
+    document.getElementById('connStatus').style.color='var(--green)';
+    addLog('🔗 Connected to ESP32');
+  };
+  sseSource.onerror=()=>{
+    document.getElementById('connStatus').textContent='🔴 Reconnecting…';
+    document.getElementById('connStatus').style.color='var(--red)';
+    setTimeout(connectSSE,3000);
+  };
+}
+async function fetchState(){
+  try{const r=await fetch('/state');if(r.ok)applyState(await r.json());}catch(_){}
+}
+
+// ══════════════════════════════════════════════
+//  Controls
+// ══════════════════════════════════════════════
+
+// v6: sync both Start/End button pairs (top bar + controls card)
+function _syncSessionBtns(sessionActive) {
+  ['btnStart','btnStartQuick'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = sessionActive;
+  });
+  ['btnEnd','btnEndQuick'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.disabled = !sessionActive;
+  });
+}
+
+async function startSession(){
+  const payload={};
+  for(let i=0;i<4;i++){
+    const k='lane'+(i+1);
+    payload[k]={
+      cars:parseInt(document.getElementById('cars'+i).value)||0,
+      riksha:parseInt(document.getElementById('riksha'+i).value)||0,
+      bikes:parseInt(document.getElementById('bikes'+i).value)||0,
+      ambulance:localAmb[i]
+    };
+  }
+  lastInputData=JSON.parse(JSON.stringify(payload));
+  try{
+    const r=await fetch('/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    if(r.ok){
+      _syncSessionBtns(true);
+      addLog('▶ Session started');
+      document.getElementById('completeBanner').classList.remove('show');
+    } else addLog('⚠ Start failed: '+r.status);
+  }catch(e){addLog('⚠ Network error');}
+}
+
+async function repeatSession(){
+  if(!lastInputData)return;
+  document.getElementById('btnRepeat').disabled=true;
+  document.getElementById('btnNew').disabled=true;
+  document.getElementById('completeBanner').classList.remove('show');
+  addLog('🔁 Repeating session…');
+  for(let i=0;i<4;i++) localAmb[i]=lastInputData['lane'+(i+1)].ambulance||false;
+  try{
+    const r=await fetch('/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(lastInputData)});
+    if(r.ok){_syncSessionBtns(true);addLog('▶ Repeat started');}
+  }catch(e){addLog('⚠ Network error');}
+}
+
+async function newData(){
+  try{
+    await fetch('/reset',{method:'POST'});
+    for(let i=0;i<4;i++){
+      ['cars','riksha','bikes'].forEach(f=>document.getElementById(f+i).value=0);
+      localAmb[i]=false;
+      document.getElementById('ambPre'+i).classList.remove('active');
+      updateEmrgBtn(i,false);
+    }
+    recalc();
+    ['btnRepeat','btnNew'].forEach(id=>document.getElementById(id).disabled=true);
+    _syncSessionBtns(false);
+    document.getElementById('completeBanner').classList.remove('show');
+    addLog('📝 Ready for new data entry');
+  }catch(e){addLog('⚠ Reset error');}
+}
+
+// ══════════════════════════════════════════════
+//  Init
+// ══════════════════════════════════════════════
+// ══════════════════════════════════════════════
+//  Vision Camera Functions v5.2
+//  — Live MJPEG stream, single Capture button
+// ══════════════════════════════════════════════
+let _visionBase = '';
+
+function connectVision() {
+  let ip = document.getElementById('visionIp').value.trim();
+  if (!ip) return;
+  if (!ip.startsWith('http://') && !ip.startsWith('https://')) ip = 'http://' + ip;
+  if (ip.endsWith('/')) ip = ip.slice(0, -1);
+  _visionBase = ip;
+  localStorage.setItem('visionIp', ip);
+
+  // Ping /status with a 5-second timeout (AbortController for broad browser compat)
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 5000);
+  fetch(_visionBase + '/status', {signal: ctrl.signal})
+    .then(r => { clearTimeout(timer); return r.json(); })
+    .then(j => {
+      const tag = document.getElementById('visionEngineTag');
+      const eng = j.groq_enabled ? '✅ GROQ' : '⚠ HSV FALLBACK';
+      const col = j.groq_enabled ? 'var(--green)' : 'var(--yellow)';
+      tag.textContent = eng;
+      tag.style.color = col;
+      tag.style.background = j.groq_enabled ? 'rgba(22,163,74,.1)' : 'rgba(217,119,6,.1)';
+      tag.style.border = j.groq_enabled ? '1.5px solid rgba(22,163,74,.3)' : '1.5px solid rgba(217,119,6,.3)';
+      document.getElementById('engineBadge').textContent = 'ENGINE: ' + (j.groq_enabled ? 'GROQ' : 'HSV');
+      document.getElementById('btnCapture').disabled = false;
+      // Show live MJPEG feed — clean, no grids
+      const feed = document.getElementById('liveFeedImg');
+      feed.src = _visionBase + '/video_feed';
+      feed.style.display = 'block';
+      document.getElementById('visionPlaceholder').style.display = 'none';
+      addLog('📷 Vision server connected — ' + eng + ' — live feed active');
+    })
+    .catch(() => {
+      clearTimeout(timer);
+      const tag = document.getElementById('visionEngineTag');
+      tag.textContent = 'UNREACHABLE';
+      tag.style.color = 'var(--red)';
+      addLog('⚠ Could not reach vision server at ' + ip);
+    });
+}
+
+async function captureFromCamera() {
+  if (!_visionBase) return;
+  _showVisionSpinner(true);
+  document.getElementById('btnCapture').disabled = true;
+  addLog('📷 Capturing frame for Groq analysis…');
+  try {
+    // 45-second timeout — Groq Vision can take 5-20 s on slow networks
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 45000);
+    let r;
+    try {
+      r = await fetch(_visionBase + '/capture', {method: 'POST', signal: ctrl.signal});
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!r.ok) { addLog('⚠ Capture failed: HTTP ' + r.status); _showVisionSpinner(false); document.getElementById('btnCapture').disabled = false; return; }
+    const res = await r.json();
+    _applyVisionResult(res);
+  } catch(e) {
+    if (e.name === 'AbortError') {
+      addLog('⚠ Capture timed out (45 s) — Groq may be overloaded. Try again.');
+    } else {
+      addLog('⚠ Network error — is vision server running? ' + e.message);
+    }
+  }
+  _showVisionSpinner(false);
+  document.getElementById('btnCapture').disabled = false;
+}
+
+function _showVisionSpinner(show) {
+  document.getElementById('visionSpinner').style.display = show ? 'flex' : 'none';
+}
+
+function _applyVisionResult(res) {
+  if (res.status !== 'success') {
+    addLog('⚠ Vision error: ' + (res.message || 'unknown'));
+    return;
+  }
+  const data = res.data;
+  for (let i = 0; i < 4; i++) {
+    const k = 'lane' + (i + 1);
+    if (!data[k]) continue;
+    document.getElementById('cars'  + i).value = data[k].cars   || 0;
+    document.getElementById('riksha'+ i).value = data[k].riksha || 0;
+    document.getElementById('bikes' + i).value = data[k].bikes  || 0;
+    const hasAmb = data[k].ambulance || false;
+    localAmb[i] = hasAmb;
+    document.getElementById('ambPre' + i).classList.toggle('active', hasAmb);
+  }
+  recalc();
+  const eng = res.engine || '?';
+  document.getElementById('engineBadge').textContent = 'ENGINE: ' + eng.toUpperCase();
+  const now = new Date();
+  document.getElementById('captureTime').textContent =
+    'Last: ' + now.getHours().toString().padStart(2,'0') + ':' +
+    now.getMinutes().toString().padStart(2,'0') + ':' +
+    now.getSeconds().toString().padStart(2,'0');
+  addLog('✅ Vision data applied (' + eng + ') — review counts & click Start Session');
+}
+
+async function endSession() {
+  if (!confirm('Abort active session? All signals → RED, servo returns home.')) return;
+  addLog('🛑 Aborting session...');
+  try {
+    const r = await fetch('/reset', {method:'POST'});
+    if (r.ok) addLog('✅ Session aborted — system IDLE.');
+    else addLog('⚠ Reset error: ' + r.status);
+  } catch(e) { addLog('⚠ Error ending session'); }
+}
+
+
+buildInputTable();
+buildResultsTable();
+buildLights();
+buildCompassTicks();
+buildEmrgPanel();
+recalc();
+fetchState();
+connectSSE();
+
+// Auto-fill and auto-connect vision server from localStorage or config default
+(function initVision() {
+  const headerImg = document.getElementById('headerLogo');
+  const footerImg = document.getElementById('footerLogo');
+  // Logo fetched from Flash via /logo endpoint (not inline in HTML)
+  fetch('/logo').then(r=>r.text()).then(b64=>{
+    const src = 'data:image/jpeg;base64,' + b64;
+    if (headerImg) headerImg.src = src;
+    if (footerImg) footerImg.src = src;
+  }).catch(()=>{});
+  const savedIp = localStorage.getItem('visionIp');
+  const defaultIp = '192.168.1.5:5000';  // matches vision_config.json camera_source host
+  const ip = savedIp ? savedIp.replace(/^https?:\/\//, '') : defaultIp;
+  document.getElementById('visionIp').value = ip;
+  setTimeout(connectVision, 900);
+})();
+
+addLog('🚦 TraffiSense AI dashboard loaded — v6.2');
+</script>
+</body>
+</html>
+
+)DASHBOARD";
